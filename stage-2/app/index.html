@@ -1,0 +1,46 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Готовить просто</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:4%;font:16px/1.5 system-ui;color:#202524}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-size:23px;font-weight:800}header span{color:#e84019}nav{margin:24px 0}button,input,select{font:inherit;border:1px solid #ddd;border-radius:12px;padding:11px;background:white;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:coral}.hot{background:#ff552a;border-color:transparent;color:#201606}h1{font-size:clamp(29px,4vw,48px);letter-spacing:-.04em;margin:28px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;margin:18px 0}article,form{padding:20px;border:1px solid #e6e5e1;border-radius:20px}form{background:#faf9f6}label{display:block}label input:not([type=checkbox]){width:100%;margin-top:5px}small,p{color:#59605c}summary{cursor:pointer;font-weight:650;margin-bottom:12px}aside{background:#fff0e8;padding:18px;border-radius:16px;margin:16px 0}a{color:#963300}
+</style>
+<header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
+<script src="catalog.js"></script><script>
+const R=window.catalog||[],M=document.querySelector('main'),N=document.querySelector('nav'),pages=['Главная','Меню','Рецепты','Морозилка','Покупки','Заготовки','Настройки']
+let s=JSON.parse(localStorage.foodPlan||'{"ids":[],"done":[]}'),q='',ex='',cat='',swap=-1
+const save=()=>localStorage.foodPlan=JSON.stringify(s),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const btn=(i,t=pages[i])=>'<button onclick="go('+i+')">'+t+'</button>'
+function go(i){
+if(!s.profile)i=6
+N.innerHTML=s.profile?pages.slice(0,6).map((t,j)=>btn(j)).join(''):''
+if(N.children[i])N.children[i].className='hot'
+M.innerHTML='<h1>'+['Что приготовим?',...pages.slice(1,6),'Ваша кухня'][i]+'</h1>'
+const p=s.profile||{},add=h=>M.insertAdjacentHTML('beforeend',h)
+if(i===6){
+add('<p>Первый шаг · Настройки сохраняются в этом браузере</p><form><div class=grid>'+['Взрослых','Детей','Время на заготовки, мин','Одинаковых ящиков','Ширина внутри, см','Глубина, см','Высота, см','Возраст детей','Техника','Аллергены через запятую','Не едим через запятую'].map((t,k)=>'<label>'+t+'<input name=f'+k+' value="'+esc(p['f'+k]??[1,0,240,1][k])+'" '+(k<7?'required type=number min='+(k===1?0:1)+(k===3?' max=30':''):'')+'></label>').join('')+'</div><button class=hot>Сохранить</button></form>')
+M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
+let litres=()=> (p.f4*p.f5*p.f6*s.free.reduce((a,b)=>a+Number(b),0)/1000).toFixed(1)
+let matches=(r,w)=>JSON.stringify([r.title,r.ingredients]).toLowerCase().includes(w.toLowerCase())
+let blocked=r=>[p.f9,p.f10].join(',').split(',').some(w=>w.trim()&&matches(r,w.trim()))
+let list=s.ids.map(id=>R.find(r=>r.pdf_page===id)).filter(Boolean)
+if(i===0)add('<aside>В меню · '+list.length+' блюд &nbsp; / &nbsp; На заготовки · '+p.f2+' мин &nbsp; / &nbsp; Свободно ≈ '+litres()+' л</aside><div class=grid>'+pages.slice(1,6).map((t,j)=>btn(j+1,t+' ↗')).join('')+'</div>')
+if(i===3){add('<p>Отметьте свободную часть каждого ящика</p>'+s.free.map((v,k)=>'<p>Ящик '+(k+1)+' <select onchange="s.free['+k+']=+this.value;save();go(3)">'+['Занят','¼','½','¾','Весь'].map((t,j)=>'<option value="'+j/4+'" '+(j/4==v?'selected':'')+'>'+t+'</option>').join('')+'</select></p>').join('')+'<aside>Примерно '+litres()+' л свободно. Форма упаковки влияет на вместимость.</aside>')}
+if(i===1||i===2){
+add('<p>Демо · 3 примера · Поиск ограничений по словам неполный. Проверяйте состав каждого блюда вручную.</p>')
+if(i===1)add('<div class=row><button class=hot onclick="swap=-1;go(2)">Собрать вручную</button><button onclick="document.querySelector(\'aside\').hidden=false">Подобрать на две недели</button></div><aside hidden>Нет проверенных блюд для автоподбора. Выберите рецепты вручную.</aside>')
+if(i===2)add('<div class=row><input placeholder="Блюдо или ингредиент" oninput="q=this.value;draw()"><input placeholder="Исключить ингредиент" oninput="ex=this.value;draw()"><select onchange="cat=this.value;draw()"><option value="">Все категории</option><option>Завтраки</option><option>Основные блюда</option><option>Перекусы</option></select><button onclick="go(2)">Сбросить</button></div>')
+add('<p id=count></p><div class=grid id=cards></div>')
+q=ex=cat=''
+window.draw=()=>{
+let rows=i===1?list:R.filter(r=>!blocked(r)&&matches(r,q)&&(!ex||!matches(r,ex))&&(!cat||r.category===cat||cat==='Основные блюда'&&/Обеды|Супы/.test(r.category)))
+document.querySelector('#count').textContent=cat==='Перекусы'?'Перекусы пока не размечены':'Блюд: '+rows.length
+document.querySelector('#cards').innerHTML=rows.map((r,k)=>'<article><small>'+esc(r.category)+' · № '+r.pdf_page+'</small><details><summary>'+esc(r.title)+'</summary>'+r.ingredients.map(a=>esc(a.raw)).join('<br>')+'<p>'+esc(r.method)+'</p></details>'+(i===1?(blocked(r)?'<aside>Проверьте ограничения</aside>':'')+'<button onclick="swap='+k+';go(2)">Заменить</button> <button onclick="s.ids.splice('+k+',1);save();go(1)">Убрать</button>':'<button onclick="pick('+r.pdf_page+')">В меню</button>')+'</article>').join('')}
+draw();if(i===1&&list.length)add(btn(4))}
+if(i>=4){
+if(list.some(blocked)){add('<aside>В меню есть совпадения с ограничениями. Замените блюда.</aside>'+btn(1));return}
+if(!list.length){add(btn(1,'Собрать меню'));return}
+if(i===4)add('<p>По исходным рецептам, без пересчёта порций. Отметьте, что уже есть.</p>'+list.map(r=>'<h3>'+esc(r.title)+'</h3>'+r.ingredients.map(a=>'<label><input type=checkbox '+(s.done.includes(a.raw)?'checked':'')+' onchange="mark(this)"> '+esc(a.raw)+'</label>').join('')).join('')+btn(5))
+else add('<aside>Пока доступны только шаги из книги. Время, объём и способы заморозки не проверены.</aside>'+list.map(r=>'<details><summary>'+esc(r.title)+'</summary>'+esc(r.method)+'</details>').join('')+'<a href="https://www.youtube.com/watch?v=3qdIEspMXbo">Как организовать заготовки</a>')}
+}
+function mark(el){let t=el.parentElement.textContent.trim();s.done=s.done.filter(x=>x!==t);if(el.checked)s.done.push(t);save();go(4)}
+function pick(id){if(s.ids.filter(x=>x===id).length>=2)return alert('Уже две подачи');if(swap>=0)s.ids[swap]=id;else s.ids.push(id);swap=-1;save();go(1)}
+go(0)
+</script></html>
