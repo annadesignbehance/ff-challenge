@@ -8,6 +8,37 @@ const R=window.catalog||[],M=document.querySelector('main'),N=document.querySele
 let s=JSON.parse(localStorage.foodPlan||'{"ids":[],"done":[]}'),q='',ex='',cat='',swap=-1
 const save=()=>localStorage.foodPlan=JSON.stringify(s),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(i,t=pages[i])=>'<button onclick="go('+i+')">'+t+'</button>'
+function chips(form){
+const choices=[
+'Духовка,Плита,Микроволновка,Мультиварка,Блендер,Аэрогриль,Мясорубка,Вакууматор,Пароварка',
+'Молоко,Яйца,Рыба,Арахис,Орехи,Соя,Пшеница,Кунжут,Ракообразные,Моллюски',
+'Морепродукты,Печень,Грибы,Лук,Кинза,Рыба,Свинина,Оливки,Чеснок']
+choices.forEach((source,j)=>{
+const input=form.elements['f'+(8+j)],label=input.closest('label'),wrap=document.createElement('div')
+label.before(wrap);wrap.append(label);label.firstChild.textContent=['Техника','Аллергены','Не едим'][j]
+const selected=document.createElement('div'),menu=document.createElement('div')
+wrap.append(selected,menu)
+let tags=[]
+const key=t=>t.trim().toLowerCase().replaceAll('ё','е')
+function button(parent,t,click){
+const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='font-size:14px;padding:5px 10px;margin:5px 4px 0 0;border-radius:20px;overflow-wrap:anywhere'
+if(parent===selected)b.style.background='#ffe2d8'
+b.onclick=click;parent.append(b)}
+function suggest(){
+menu.replaceChildren()
+for(const t of source.split(','))if(key(t).includes(key(input.value))&&!tags.some(v=>key(v)===key(t)))button(menu,t,()=>{input.value=t;commit();input.focus()})
+if(input.value.trim())button(menu,'+ Добавить',()=>{commit();input.focus()})}
+function commit(){
+for(const t of input.value.split(','))if(t.trim()&&!tags.some(v=>key(v)===key(t)))tags.push(t.trim())
+input.value='';selected.replaceChildren()
+for(const t of tags)button(selected,t+' ×',()=>{tags=tags.filter(v=>v!==t);commit();input.focus()})
+suggest()}
+input.placeholder='Выберите или введите свой вариант';input.autocomplete='off'
+input.oninput=()=>input.value.includes(',')?commit():suggest()
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();commit()}}
+commit()
+form.addEventListener('formdata',e=>{commit();e.formData.set(input.name,tags.join(', '))})
+})}
 function go(i){
 if(!s.profile)i=6
 N.innerHTML=s.profile?pages.slice(0,6).map((t,j)=>btn(j)).join(''):''
@@ -16,11 +47,17 @@ M.innerHTML='<h1>'+['Что приготовим?',...pages.slice(1,6),'Ваша
 const p=s.profile||{},add=h=>M.insertAdjacentHTML('beforeend',h)
 if(i===6){
 add('<p>Первый шаг · Настройки сохраняются в этом браузере</p><form><div class=grid>'+['Взрослых','Детей','Время на заготовки, мин','Одинаковых ящиков','Ширина внутри, см','Глубина, см','Высота, см','Возраст детей','Техника','Аллергены через запятую','Не едим через запятую'].map((t,k)=>'<label>'+t+'<input name=f'+k+' value="'+esc(p['f'+k]??[1,0,240,1][k])+'" '+(k<7?'required type=number min='+(k===1?0:1)+(k===3?' max=30':''):'')+'></label>').join('')+'</div><button class=hot>Сохранить</button></form>')
-M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
+chips(M.querySelector('form'));M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
 let litres=()=> (p.f4*p.f5*p.f6*s.free.reduce((a,b)=>a+Number(b),0)/1000).toFixed(1)
 let matches=(r,w)=>JSON.stringify([r.title,r.ingredients]).toLowerCase().includes(w.toLowerCase())
 let blocked=r=>[p.f9,p.f10].join(',').split(',').some(w=>w.trim()&&matches(r,w.trim()))
 let list=s.ids.map(id=>R.find(r=>r.pdf_page===id)).filter(Boolean)
+if((i===1||i===4)&&+p.f1){
+const parts=Array.from({length:Math.min(+p.f1,100)},(_,k)=>s.parts?.[k]||'range')
+const total=limit=>parts.reduce((sum,v)=>sum+(v==='range'?limit:+v),6*p.f0)
+const fmt=n=>Math.floor(n/6)+['','⅙','⅓','½','⅔','⅚'][n%6]
+let lo=total(3),hi=total(4)
+add('<article><strong>На один приём пищи · '+fmt(lo)+(lo===hi?'':'–'+fmt(hi))+' порц. взрослого</strong><p>Доля для каждого ребёнка во всём меню</p><div class=row>'+parts.map((v,k)=>'<label>Ребёнок '+(k+1)+' <select onchange="s.parts=s.parts||[];s.parts['+k+']=this.value;save();go('+i+')">'+['range','3','4'].map((x,j)=>'<option value="'+x+'" '+(x===v?'selected':'')+'>'+['½–⅔','½','⅔'][j]+'</option>').join('')+'</select></label>').join('')+'</div></article>')}
 if(i===0)add('<aside>В меню · '+list.length+' блюд &nbsp; / &nbsp; На заготовки · '+p.f2+' мин &nbsp; / &nbsp; Свободно ≈ '+litres()+' л</aside><div class=grid>'+pages.slice(1,6).map((t,j)=>btn(j+1,t+' ↗')).join('')+'</div>')
 if(i===3){add('<p>Отметьте свободную часть каждого ящика</p>'+s.free.map((v,k)=>'<p>Ящик '+(k+1)+' <select onchange="s.free['+k+']=+this.value;save();go(3)">'+['Занят','¼','½','¾','Весь'].map((t,j)=>'<option value="'+j/4+'" '+(j/4==v?'selected':'')+'>'+t+'</option>').join('')+'</select></p>').join('')+'<aside>Примерно '+litres()+' л свободно. Форма упаковки влияет на вместимость.</aside>')}
 if(i===1||i===2){
@@ -31,7 +68,7 @@ add('<p id=count></p><div class=grid id=cards></div>')
 q=ex=cat=''
 window.draw=()=>{
 let rows=i===1?list:R.filter(r=>!blocked(r)&&matches(r,q)&&(!ex||!matches(r,ex))&&(!cat||r.category===cat||cat==='Основные блюда'&&/Обеды|Супы/.test(r.category)))
-document.querySelector('#count').textContent=cat==='Перекусы'?'Перекусы пока не размечены':'Блюд: '+rows.length
+document.querySelector('#count').textContent='Блюд: '+rows.length
 document.querySelector('#cards').innerHTML=rows.map((r,k)=>'<article><small>'+esc(r.category)+' · № '+r.pdf_page+'</small><details><summary>'+esc(r.title)+'</summary>'+r.ingredients.map(a=>esc(a.raw)).join('<br>')+'<p>'+esc(r.method)+'</p></details>'+(i===1?(blocked(r)?'<aside>Проверьте ограничения</aside>':'')+'<button onclick="swap='+k+';go(2)">Заменить</button> <button onclick="s.ids.splice('+k+',1);save();go(1)">Убрать</button>':'<button onclick="pick('+r.pdf_page+')">В меню</button>')+'</article>').join('')}
 draw();if(i===1&&list.length)add(btn(4))}
 if(i>=4){
