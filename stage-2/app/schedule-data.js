@@ -1,0 +1,1 @@
+window.scheduleData={"1": {"prep": 5, "pack": 4, "mode": "components"}, "2": {"prep": 8, "pack": 4, "mode": "components"}, "3": {"prep": 4, "pack": 4, "mode": "components"}}

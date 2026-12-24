@@ -4,7 +4,7 @@
 .hot:hover{background:#244c3e}input{accent-color:#306451}button:focus-visible,input:focus-visible{outline:3px solid #82b39f}.yield{padding:14px;border:1px solid #dae5df;border-radius:16px}.yield small{display:block;margin:6px 0}.yield button{color:#285e4a;padding:5px 10px;font-size:14px}
 </style>
 <header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
-<script src="catalog.js"></script><script src="scheduler.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
+<script src="catalog.js"></script><script src="scheduler.js"></script><script src="schedule-data.js"></script><script src="dynamic-schedule.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
 const R=window.catalog||[],M=document.querySelector('main'),N=document.querySelector('nav'),pages=['Главная','Меню','Рецепты','Морозилка','Покупки','Заготовки','Настройки']
 let restored={}
 try{restored=JSON.parse(localStorage.foodPlan||'{}')||{}}catch{}
@@ -122,44 +122,7 @@ else renderSchedule(list,p,add)
 }
 
 }
-function renderSchedule(list,p,add){
-if(window.prepPlan){
-const draft=window.prepPlan
-add('<h2>Демонстрационная сессия · бюджет 4 часа</h2><aside>Это пример расписания, он не рассчитывается из выбранного меню. Оценки групповые, включая упаковку и резерв. Время под фактическую массу продуктов ещё не измерено. Продукты хранятся по отдельности, блюда собираются позже.</aside>')
-const capacity={cook:1,multi:(p.f8||'').includes('Мультиварка')?1:0}
-const tasks=draft.bolognese.map(t=>({...t,minutes:Number(s.boloTimes?.[t.id])||t.minutes}))
-try{
-const result=planCooking(tasks,capacity)
-add('<p>Болоньезе запускается первым. Овощи для него перенесены в начальный блок, упаковка учтена отдельно. Остальные ручные операции выполняет один человек.</p>')
-for(const t of result.tasks){
-add('<article><b>'+t.start+'–'+t.end+' мин · '+esc(t.title)+'</b><label>Время, мин<input type=number min=1 max=1000 value="'+t.minutes+'" data-key="'+t.id+'" onchange="if(this.checkValidity()){s.boloTimes=s.boloTimes||{};s.boloTimes[this.dataset.key]=+this.value;save();go(5)}"></label></article>')
-}
-add('<aside>Всего с резервом: '+result.minutes+' мин. '+(result.minutes>240?'Превышение '+(result.minutes-240)+' мин.':'Расчётный бюджет выдержан.')+' Время подготовки и охлаждения оценочное, фактическая масса и вместимость мультиварки ещё не проверены.</aside>')
-}catch(e){add('<aside>'+esc(e.message)+'</aside>')}
-add('<aside>60 минут охлаждения — оценка для расписания, не критерий готовности. Разделить горячее блюдо на небольшие порции в неглубоких ёмкостях и сразу убрать в холодильник. Не оставлять на столе до полного остывания. Перед переносом проверить охлаждение, ориентир — не выше 4 °C в центре. Если требуется дольше, увеличить время этапа: четыре часа не оправдывают спешку.</aside><h2>Что останется сделать перед подачей</h2>'+draft.finish.map(r=>'<details><summary>'+esc(r.title)+'</summary>'+esc(r.note)+'</details>').join('')+'<p><a href="https://ask.fsis.usda.gov/article/Can-you-put-hot-food-in-the-refrigerator">USDA: охлаждение горячего блюда</a></p>')
-return
-}
-
-
-const data=window.recipeTimings||{},unique=[...new Set(list)]
-const available=unique.filter(r=>data[r.pdf_page]),missing=unique.filter(r=>!data[r.pdf_page])
-add('<aside>Предварительный план на одну исходную партию каждого блюда. Число подач и семейные порции пока не увеличивают время. Охлаждение готовых блюд и упаковка ещё не включены. Время из книги не заменяет проверку готовности.</aside>')
-if(missing.length)add('<p>Нет этапов: '+missing.map(r=>esc(r.title)).join(', ')+'</p>')
-const tasks=[]
-for(const r of available){
-add('<h3>'+esc(r.title)+'</h3>')
-for(const [i,t] of data[r.pdf_page].entries()){
-const id=r.pdf_page+'-'+i,minutes=Number(s.times?.[id])||t.minutes
-tasks.push({id,minutes,resources:t.resources,after:i?[r.pdf_page+'-'+(i-1)]:[],title:r.title+' · '+t.title})
-add('<label>'+esc(t.title)+' · '+(t.source==='book'?'из книги':'оценка')+'<input data-key="'+id+'" type=number min=1 max=10080 value="'+minutes+'" onchange="if(this.checkValidity()){s.times=s.times||{};s.times[this.dataset.key]=+this.value;save();go(5)}else this.reportValidity()"></label>')
-}}
-const equipment=p.f8||''
-const capacity={cook:1,burner:equipment.includes('Плита')?Number(p.burners||4):0,oven:equipment.includes('Духовка')?1:0,multi:equipment.includes('Мультиварка')?1:0,blender:equipment.includes('Блендер')?1:0}
-try{
-const result=planCooking(tasks,capacity)
-add('<h2>Порядок работ</h2><p>Все учтённые этапы, включая ночное ожидание: '+result.minutes+' мин. Активная работа: '+tasks.filter(t=>t.resources.cook).reduce((n,t)=>n+t.minutes,0)+' мин. '+(result.minutes>Number(p.f2)?'Превышает доступное время.':'Охлаждение и упаковка потребуют дополнительного времени.')+'</p>'+result.tasks.map(t=>'<p><b>'+t.start+'–'+t.end+' мин</b> · '+esc(t.title)+'</p>').join(''))
-}catch(e){add('<aside>'+esc(e.message)+'</aside>')}
-}
+function renderSchedule(list,p,add){renderDynamicSchedule(list,p,add)}
 function quantity(raw){
  return raw.trim().match(/^(.+?[^\d.,/–-])\s+(\d+(?:[.,]\d+)?)\s*(кг|г|мл|л|шт)\s*\.?$/i)
 }
