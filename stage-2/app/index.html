@@ -6,7 +6,12 @@
 <header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
 <script src="catalog.js"></script><script>
 const R=window.catalog||[],M=document.querySelector('main'),N=document.querySelector('nav'),pages=['Главная','Меню','Рецепты','Морозилка','Покупки','Заготовки','Настройки']
-let s=JSON.parse(localStorage.foodPlan||'{"ids":[],"done":[]}'),q='',ex='',cat='',swap=-1
+let restored={}
+try{restored=JSON.parse(localStorage.foodPlan||'{}')||{}}catch{}
+let s={ids:[],done:[],...restored},q='',ex='',cat='',swap=-1
+if(!Array.isArray(s.ids))s.ids=[]
+if(!Array.isArray(s.done))s.done=[]
+if(s.profile&&!Array.isArray(s.free))s.free=Array.from({length:Math.min(30,Number(s.profile.f3)||1)},()=>0)
 const save=()=>localStorage.foodPlan=JSON.stringify(s),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(i,t=pages[i])=>'<button onclick="go('+i+')">'+t+'</button>'
 function chips(form){
