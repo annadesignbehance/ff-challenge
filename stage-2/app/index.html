@@ -58,7 +58,7 @@ const bowl=M.querySelector('[name=bowlLitres]'),load=M.querySelector('[name=load
 const validateBowl=()=>load.setCustomValidity(+load.value&&+bowl.value&&+load.value>+bowl.value?'Загрузка не может быть больше чаши':'');
 bowl.oninput=load.oninput=validateBowl;
 M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
-let litres=()=> (p.f4*p.f5*p.f6*s.free.reduce((a,b)=>a+Number(b),0)/1000).toFixed(1)
+let litres=()=>freezerSummary(p,s)
 let matches=(r,w)=>JSON.stringify([r.title,r.ingredients]).toLowerCase().includes(w.toLowerCase())
 let blocked=r=>[p.f9,p.f10].join(',').split(',').some(w=>w.trim()&&matches(r,w.trim()))
 let list=s.ids.map(id=>R.find(r=>r.pdf_page===id)).filter(Boolean)
@@ -68,8 +68,8 @@ const total=limit=>parts.reduce((sum,v)=>sum+(v==='range'?limit:+v),6*p.f0)
 const fmt=n=>Math.floor(n/6)+['','⅙','⅓','½','⅔','⅚'][n%6]
 let lo=total(3),hi=total(4)
 add('<article><strong>На один приём пищи · '+fmt(lo)+(lo===hi?'':'–'+fmt(hi))+' порц. взрослого</strong><p>Доля для каждого ребёнка во всём меню</p><div class=row>'+parts.map((v,k)=>'<label>Ребёнок '+(k+1)+' <select onchange="s.parts=s.parts||[];s.parts['+k+']=this.value;save();go('+i+')">'+['range','3','4'].map((x,j)=>'<option value="'+x+'" '+(x===v?'selected':'')+'>'+['½–⅔','½','⅔'][j]+'</option>').join('')+'</select></label>').join('')+'</div></article>')}
-if(i===0)add('<aside>В меню · '+list.length+' блюд &nbsp; / &nbsp; На заготовки · '+p.f2+' мин &nbsp; / &nbsp; Свободно ≈ '+litres()+' л</aside><div class=grid>'+pages.slice(1,6).map((t,j)=>btn(j+1,t+' ↗')).join('')+'</div>')
-if(i===3){renderInventory(add,p);add('<p>Отметьте свободную часть каждого ящика</p>'+s.free.map((v,k)=>'<p>Ящик '+(k+1)+' <select onchange="s.free['+k+']=+this.value;save();go(3)">'+['Занят','¼','½','¾','Весь'].map((t,j)=>'<option value="'+j/4+'" '+(j/4==v?'selected':'')+'>'+t+'</option>').join('')+'</select></p>').join('')+'<aside>Примерно '+litres()+' л свободно. Форма упаковки влияет на вместимость.</aside>')}
+if(i===0)add('<aside>В меню · '+list.length+' блюд &nbsp; / &nbsp; На заготовки · '+p.f2+' мин &nbsp; / &nbsp; Свободно ≈ '+litres()+'</aside><div class=grid>'+pages.slice(1,6).map((t,j)=>btn(j+1,t+' ↗')).join('')+'</div>')
+if(i===3)renderInventory(add,p);
 if(i===1||i===2){
 add('<p>Демо · 3 примера · Поиск ограничений по словам неполный. Проверяйте состав каждого блюда вручную.</p>')
 if(i===1)add('<div class=row><button class=hot onclick="swap=-1;go(2)">Собрать вручную</button><button onclick="document.querySelector(\'aside\').hidden=false">Подобрать на две недели</button></div><aside hidden>Нет проверенных блюд для автоподбора. Выберите рецепты вручную.</aside>')
