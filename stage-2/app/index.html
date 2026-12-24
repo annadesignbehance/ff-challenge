@@ -4,7 +4,7 @@
 .hot:hover{background:#244c3e}input{accent-color:#306451}button:focus-visible,input:focus-visible{outline:3px solid #82b39f}.yield{padding:14px;border:1px solid #dae5df;border-radius:16px}.yield small{display:block;margin:6px 0}.yield button{color:#285e4a;padding:5px 10px;font-size:14px}
 </style>
 <header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
-<script src="catalog.js"></script><script src="scheduler.js"></script><script src="schedule-data.js"></script><script src="dynamic-schedule.js"></script><script src="inventory.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
+<script src="catalog.js"></script><script src="scheduler.js"></script><script src="schedule-data.js"></script><script src="dynamic-schedule.js"></script><script src="inventory.js"></script><script src="freezer-forecast.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
 const R=window.catalog||[],M=document.querySelector('main'),N=document.querySelector('nav'),pages=['Главная','Меню','Рецепты','Морозилка','Покупки','Заготовки','Настройки']
 let restored={}
 try{restored=JSON.parse(localStorage.foodPlan||'{}')||{}}catch{}
@@ -85,6 +85,7 @@ if(i>=4){
 if(list.some(blocked)){add('<aside>В меню есть совпадения с ограничениями. Замените блюда.</aside>'+btn(1));return}
 if(!list.length){add(btn(1,'Собрать меню'));return}
 if(i===4){
+renderFreezerForecast(list,p,add,4);
 const dishes=[...new Set(list)]
 const sums=new Map(),other=[]
 const bounds=[.5,2/3].map(limit=>{
@@ -126,7 +127,7 @@ else renderSchedule(list,p,add)
 }
 
 }
-function renderSchedule(list,p,add){renderDynamicSchedule(list,p,add)}
+function renderSchedule(list,p,add){renderFreezerForecast(list,p,add,5);renderDynamicSchedule(list,p,add)}
 function quantity(raw){
  return raw.trim().match(/^(.+?[^\d.,/–-])\s+(\d+(?:[.,]\d+)?)\s*(кг|г|мл|л|шт)\s*\.?$/i)
 }
