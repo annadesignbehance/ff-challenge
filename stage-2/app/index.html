@@ -1,6 +1,7 @@
 <!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Готовить просто</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:4%;font:16px/1.5 system-ui;color:#202524}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-size:23px;font-weight:800}header span{color:#e84019}nav{margin:24px 0}button,input,select{font:inherit;border:1px solid #ddd;border-radius:12px;padding:11px;background:white;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:coral}.hot{background:#ff552a;border-color:transparent;color:#201606}h1{font-size:clamp(29px,4vw,48px);letter-spacing:-.04em;margin:28px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;margin:18px 0}article,form{padding:20px;border:1px solid #e6e5e1;border-radius:20px}form{background:#faf9f6}label{display:block}label input:not([type=checkbox]){width:100%;margin-top:5px}small,p{color:#59605c}summary{cursor:pointer;font-weight:650;margin-bottom:12px}aside{background:#fff0e8;padding:18px;border-radius:16px;margin:16px 0}a{color:#963300}
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:4%;font:16px/1.5 system-ui;color:#202524}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-size:23px;font-weight:800}header span{color:#306451}nav{margin:24px 0}button,input,select{font:inherit;border:1px solid #ddd;border-radius:12px;padding:11px;background:white;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#548771}.hot{background:#306451;border-color:transparent;color:#fff}h1{font-size:clamp(29px,4vw,48px);letter-spacing:-.04em;margin:28px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;margin:18px 0}article,form{padding:20px;border:1px solid #e6e5e1;border-radius:20px}form{background:#faf9f6}label{display:block}label input:not([type=checkbox]){width:100%;margin-top:5px}small,p{color:#59605c}summary{cursor:pointer;font-weight:650;margin-bottom:12px}aside{background:#eef5f1;padding:18px;border-radius:16px;margin:16px 0}a{color:#285e4a}
+.hot:hover{background:#244c3e}input{accent-color:#306451}button:focus-visible,input:focus-visible{outline:3px solid #82b39f}.yield{padding:14px;border:1px solid #dae5df;border-radius:16px}.yield small{display:block;margin:6px 0}.yield button{color:#285e4a;padding:5px 10px;font-size:14px}
 </style>
 <header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
 <script src="catalog.js"></script><script>
@@ -22,7 +23,7 @@ let tags=[]
 const key=t=>t.trim().toLowerCase().replaceAll('ё','е')
 function button(parent,t,click){
 const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='font-size:14px;padding:5px 10px;margin:5px 4px 0 0;border-radius:20px;overflow-wrap:anywhere'
-if(parent===selected)b.style.background='#ffe2d8'
+if(parent===selected)b.style.background='#dceee5'
 b.onclick=click;parent.append(b)}
 function suggest(){
 menu.replaceChildren()
@@ -86,10 +87,11 @@ n+=v&&v!=='range'?v/6:limit
 return n})
 const fields=dishes.map(r=>{
 const id=r.pdf_page,count=list.filter(x=>x===r).length
-const servings=Number(s.yields?.[id])||0
+const auto=estimate(r),manual=Number(s.yields?.[id]),servings=manual||auto.n
 for(const item of r.ingredients){
 const raw=item.raw.trim()
-const m=raw.match(/^(.+?[^\d.,/–-])\s+(\d+(?:[.,]\d+)?)\s*(кг|г|мл|л|шт)\.?$/i)
+if(raw.endsWith(':'))continue
+const m=quantity(raw)
 if(!servings||!m){
 other.push('<li>'+esc(raw)+' <small> · '+esc(r.title)+' × '+count+' · '+(servings?'уточнить количество':'без пересчёта')+'</small></li>')
 continue}
@@ -99,16 +101,44 @@ const amount=Number(m[2].replace(',','.'))
 bounds.forEach((v,k)=>row.values[k]+=amount*count*v/servings)
 sums.set(key,row)
 }
-return '<label>'+esc(r.title)+' × '+count+'<input type=number min=0.1 max=1000 step=any placeholder="Порций в рецепте" value="'+(servings||'')+'" onchange="setYield(this,'+id+')"></label>'
+return `<div class="yield"><label>${esc(r.title)} × ${count}
+<small>${manual?'Вручную':auto.n?'Автооценка':'Уточните'} · взрослых порций в рецепте</small>
+<input type=number min=0.1 max=1000 step=any placeholder="Введите число" value="${servings||''}" onchange="setYield(this,${id})"></label>
+<small>${auto.note}</small>${manual?'<button onclick="resetYield('+id+')">'+(auto.n?'Вернуть автооценку':'Сбросить')+'</button>':''}</div>`
 })
 const rows=[...sums.values()].map(({name,unit,values})=>{
 const amounts=[...new Set(values.map(v=>Number(v.toFixed(2)).toLocaleString('ru')))]
 const text=name+' — '+amounts.join('–')+' '+unit
 return '<label><input type=checkbox '+(s.done.includes(text)?'checked':'')+' onchange="mark(this)"> '+esc(text)+'</label>'
 })
-add('<h2>Общий список</h2><p>Укажите, сколько взрослых порций получается из каждого исходного рецепта. Диапазон учитывает детские порции. Объединяем только одинаковые названия и единицы.</p><div class=grid>'+fields.join('')+'</div>'+(rows.length?'<h3>Купить · отметьте, что уже есть</h3>'+rows.join(''):'')+(other.length?'<aside>Вне суммы · '+other.length+' строк требуют уточнения. Ниже указаны исходные количества на один рецепт.</aside><ul>'+other.join('')+'</ul>':'')+btn(5))
+add('<h2>Общий список</h2><p>Порции оценены по весу исходных ингредиентов, без учёта изменения веса при готовке. Проверьте числа и при необходимости измените их. Диапазон учитывает детские порции. Объединяем только одинаковые названия и единицы.</p><details><summary>Как считаются порции</summary>Вес делим на условный размер порции и округляем до целого, минимум одна. Завтраки — 250 г, салаты — 200 г, десерты и перекусы — 150 г, остальные — 350 г. Приблизительно принимаем 1 мл за 1 г, яйцо за 50 г, банан за 120 г, яблоко за 160 г, огурец за 120 г. Строки с неизвестным весом пропускаем.</details><div class=grid>'+fields.join('')+'</div>'+(rows.length?'<h3>Купить · отметьте, что уже есть</h3>'+rows.join(''):'')+(other.length?'<aside>Вне суммы · '+other.length+' строк требуют уточнения. Ниже указаны исходные количества на один рецепт.</aside><ul>'+other.join('')+'</ul>':'')+btn(5))
 }
 else add('<aside>Пока доступны только шаги из книги. Время, объём и способы заморозки не проверены.</aside>'+list.map(r=>'<details><summary>'+esc(r.title)+'</summary>'+esc(r.method)+'</details>').join('')+'<a href="https://www.youtube.com/watch?v=3qdIEspMXbo">Как организовать заготовки</a>')}
+}
+function quantity(raw){
+ return raw.trim().match(/^(.+?[^\d.,/–-])\s+(\d+(?:[.,]\d+)?)\s*(кг|г|мл|л|шт)\s*\.?$/i)
+}
+function estimate(r){
+ const target=/печенье|перекус|десерт/i.test(r.title+' '+r.category)?150:
+ /завтрак/i.test(r.category)?250:/салат/i.test(r.category)?200:350
+ let mass=0,miss=0
+ for(const {raw} of r.ingredients){
+  if(raw.trim().endsWith(':'))continue
+  const m=quantity(raw)
+  if(!m){miss++;continue}
+  const unit=m[3].toLowerCase()
+  let grams={г:1,мл:1,кг:1000,л:1000}[unit]
+  if(unit==='шт')grams=[[/^яйц/i,50],[/^банан/i,120],[/^яблок/i,160],[/^огур/i,120]].find(([re])=>re.test(m[1]))?.[1]
+  if(!grams){miss++;continue}
+  mass+=grams*Number(m[2].replace(',','.'))
+ }
+ const available=mass>=50&&!/заправки|^сыр$|^хлеб$/i.test(r.category)
+ return {n:available?Math.max(1,Math.round(mass/target)):0,
+ note:available?'≈ '+Math.round(mass)+' г / '+target+' г на порцию'+(miss?' · пропущено строк: '+miss:''):'Нужен выход вручную'}
+}
+function resetYield(id){
+ delete s.yields[id]
+ save();go(4)
 }
 function setYield(el,id){
 if(!el.checkValidity()){el.reportValidity();return}
