@@ -4,7 +4,7 @@
 .hot:hover{background:#244c3e}input{accent-color:#306451}button:focus-visible,input:focus-visible{outline:3px solid #82b39f}.yield{padding:14px;border:1px solid #dae5df;border-radius:16px}.yield small{display:block;margin:6px 0}.yield button{color:#285e4a;padding:5px 10px;font-size:14px}
 </style>
 <header><div><span>◒</span> Готовить просто</div><button onclick="go(6)">Настройки</button></header><nav></nav><main></main>
-<script src="catalog.js"></script><script src="scheduler.js"></script><script src="schedule-data.js"></script><script src="dynamic-schedule.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
+<script src="catalog.js"></script><script src="scheduler.js"></script><script src="schedule-data.js"></script><script src="dynamic-schedule.js"></script><script src="inventory.js"></script><script src="timings.js"></script><script src="prep-plan.js"></script><script>
 const R=window.catalog||[],M=document.querySelector('main'),N=document.querySelector('nav'),pages=['Главная','Меню','Рецепты','Морозилка','Покупки','Заготовки','Настройки']
 let restored={}
 try{restored=JSON.parse(localStorage.foodPlan||'{}')||{}}catch{}
@@ -53,7 +53,11 @@ M.innerHTML='<h1>'+['Что приготовим?',...pages.slice(1,6),'Ваша
 const p=s.profile||{},add=h=>M.insertAdjacentHTML('beforeend',h)
 if(i===6){
 add('<p>Первый шаг · Настройки сохраняются в этом браузере</p><form><div class=grid>'+['Взрослых','Детей','Время на заготовки, мин','Одинаковых ящиков','Ширина внутри, см','Глубина, см','Высота, см','Возраст детей','Техника','Аллергены через запятую','Не едим через запятую'].map((t,k)=>'<label>'+t+'<input name=f'+k+' value="'+esc(p['f'+k]??[1,0,240,1][k])+'" '+(k<7?'required type=number min='+(k===1?0:1)+(k===3?' max=30':k<2?' max=100':''):'')+'></label>').join('')+'</div><button class=hot>Сохранить</button></form>')
-chips(M.querySelector('form'));M.querySelector('form').querySelector('.grid').insertAdjacentHTML('beforeend','<label>Конфорок на плите<input name=burners type=number min=1 max=12 step=1 required value="'+esc(p.burners||4)+'"></label>');M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
+chips(M.querySelector('form'));M.querySelector('form').querySelector('.grid').insertAdjacentHTML('beforeend','<label>Конфорок на плите<input name=burners type=number min=1 max=12 step=1 required value="'+esc(p.burners||4)+'"></label>');M.querySelector('form').querySelector('.grid').insertAdjacentHTML('beforeend','<label>Объём чаши, л · можно позже<input name=bowlLitres type=number min=0.1 max=50 step=0.1 value="'+esc(p.bowlLitres||'')+'"></label><label>Допустимая загрузка по инструкции, л<input name=loadLitres type=number min=0.1 max=50 step=0.1 value="'+esc(p.loadLitres||'')+'"></label>');
+const bowl=M.querySelector('[name=bowlLitres]'),load=M.querySelector('[name=loadLitres]');
+const validateBowl=()=>load.setCustomValidity(+load.value&&+bowl.value&&+load.value>+bowl.value?'Загрузка не может быть больше чаши':'');
+bowl.oninput=load.oninput=validateBowl;
+M.querySelector('form').onsubmit=e=>{e.preventDefault();s.profile=Object.fromEntries(new FormData(e.target));s.free=Array.from({length:+s.profile.f3},(_,k)=>s.free?.[k]??0);save();go(0)};return}
 let litres=()=> (p.f4*p.f5*p.f6*s.free.reduce((a,b)=>a+Number(b),0)/1000).toFixed(1)
 let matches=(r,w)=>JSON.stringify([r.title,r.ingredients]).toLowerCase().includes(w.toLowerCase())
 let blocked=r=>[p.f9,p.f10].join(',').split(',').some(w=>w.trim()&&matches(r,w.trim()))
@@ -65,7 +69,7 @@ const fmt=n=>Math.floor(n/6)+['','⅙','⅓','½','⅔','⅚'][n%6]
 let lo=total(3),hi=total(4)
 add('<article><strong>На один приём пищи · '+fmt(lo)+(lo===hi?'':'–'+fmt(hi))+' порц. взрослого</strong><p>Доля для каждого ребёнка во всём меню</p><div class=row>'+parts.map((v,k)=>'<label>Ребёнок '+(k+1)+' <select onchange="s.parts=s.parts||[];s.parts['+k+']=this.value;save();go('+i+')">'+['range','3','4'].map((x,j)=>'<option value="'+x+'" '+(x===v?'selected':'')+'>'+['½–⅔','½','⅔'][j]+'</option>').join('')+'</select></label>').join('')+'</div></article>')}
 if(i===0)add('<aside>В меню · '+list.length+' блюд &nbsp; / &nbsp; На заготовки · '+p.f2+' мин &nbsp; / &nbsp; Свободно ≈ '+litres()+' л</aside><div class=grid>'+pages.slice(1,6).map((t,j)=>btn(j+1,t+' ↗')).join('')+'</div>')
-if(i===3){add('<p>Отметьте свободную часть каждого ящика</p>'+s.free.map((v,k)=>'<p>Ящик '+(k+1)+' <select onchange="s.free['+k+']=+this.value;save();go(3)">'+['Занят','¼','½','¾','Весь'].map((t,j)=>'<option value="'+j/4+'" '+(j/4==v?'selected':'')+'>'+t+'</option>').join('')+'</select></p>').join('')+'<aside>Примерно '+litres()+' л свободно. Форма упаковки влияет на вместимость.</aside>')}
+if(i===3){renderInventory(add,p);add('<p>Отметьте свободную часть каждого ящика</p>'+s.free.map((v,k)=>'<p>Ящик '+(k+1)+' <select onchange="s.free['+k+']=+this.value;save();go(3)">'+['Занят','¼','½','¾','Весь'].map((t,j)=>'<option value="'+j/4+'" '+(j/4==v?'selected':'')+'>'+t+'</option>').join('')+'</select></p>').join('')+'<aside>Примерно '+litres()+' л свободно. Форма упаковки влияет на вместимость.</aside>')}
 if(i===1||i===2){
 add('<p>Демо · 3 примера · Поиск ограничений по словам неполный. Проверяйте состав каждого блюда вручную.</p>')
 if(i===1)add('<div class=row><button class=hot onclick="swap=-1;go(2)">Собрать вручную</button><button onclick="document.querySelector(\'aside\').hidden=false">Подобрать на две недели</button></div><aside hidden>Нет проверенных блюд для автоподбора. Выберите рецепты вручную.</aside>')

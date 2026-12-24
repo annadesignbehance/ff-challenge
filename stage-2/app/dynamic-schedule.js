@@ -20,7 +20,13 @@ function buildMenuSchedule(list,profile,state,definitions,yieldFor){
   addTask('prep','подготовка компонентов',Math.max(1,Math.ceil(def.prep*factor)),{cook:1});
   if(def.mode==='cooked'){
    // One source recipe per appliance cycle until its real usable capacity is specified.
-   const capacityPortions=Number(state.cyclePortions?.[id])||sourceYield;
+   let capacityPortions=Number(state.cyclePortions?.[id])||sourceYield;
+   const perPortion=Number(state.portionLitres?.[id]),load=Number(profile.loadLitres),bowl=Number(profile.bowlLitres);
+   if(load&&bowl&&load>bowl)throw new Error('Допустимая загрузка больше объёма чаши');
+   if(load>0&&perPortion>0){
+    const byVolume=load/perPortion;
+    capacityPortions=Number(state.cyclePortions?.[id])?Math.min(capacityPortions,byVolume):byVolume;
+   }
    const cycles=Math.ceil(count*servings/capacityPortions);
    for(let j=0;j<cycles;j++){
     addTask('load'+j,'загрузка партии '+(j+1),3,{cook:1,multi:1});
@@ -42,10 +48,11 @@ function buildMenuSchedule(list,profile,state,definitions,yieldFor){
 }
 function renderDynamicSchedule(list,p,add){
  try{
+ add('<p>Чаша: '+esc(p.bowlLitres||'не указана')+' л · допустимая загрузка: '+esc(p.loadLitres||'не указана')+' л. Для пересчёта по объёму укажите объём порции готовящегося блюда. Используйте загрузку из инструкции для выбранного режима.</p>');
  const plan=buildMenuSchedule(list,p,s,window.scheduleData||{},r=>estimate(r).n);
  add('<h2>План по текущему меню</h2><p>Для детского диапазона берём верхнюю границу. Подготовка и упаковка растут пропорционально объёму. Длительность тушения не сокращается. Для готовящихся блюд укажите порции за один цикл. Пока значение не задано, используется выход исходного рецепта.</p>');
  if(plan.missing.length)add('<aside>Расчёт неполный. Нет этапов или выхода порций: '+plan.missing.map(esc).join(', ')+'. Эти блюда не включены во время.</aside>');
- add(plan.info.map(x=>'<article><b>'+esc(x.title)+'</b><p>'+x.count+' подачи · '+x.servings.toFixed(1)+' взрослых порций · '+x.factor.toFixed(2)+' исходных партий</p><label>Порций в исходном рецепте<input type=number min=0.1 max=1000 step=any value="'+x.yield+'" data-id="'+x.id+'" onchange="if(this.checkValidity()){s.yields=s.yields||{};s.yields[this.dataset.id]=+this.value;save();go(5)}else this.reportValidity()"></label>'+((window.scheduleData||{})[x.id]?.mode==='cooked'?'<label>Порций за один цикл мультиварки<input type=number min=0.1 max=1000 step=any placeholder="Пока как в исходном рецепте" value="'+(s.cyclePortions?.[x.id]||'')+'" data-id="'+x.id+'" onchange="if(this.checkValidity()){s.cyclePortions=s.cyclePortions||{};s.cyclePortions[this.dataset.id]=+this.value;save();go(5)}else this.reportValidity()"></label>':'')+'</article>').join(''));
+ add(plan.info.map(x=>'<article><b>'+esc(x.title)+'</b><p>'+x.count+' подачи · '+x.servings.toFixed(1)+' взрослых порций · '+x.factor.toFixed(2)+' исходных партий</p><label>Порций в исходном рецепте<input type=number min=0.1 max=1000 step=any value="'+x.yield+'" data-id="'+x.id+'" onchange="if(this.checkValidity()){s.yields=s.yields||{};s.yields[this.dataset.id]=+this.value;save();go(5)}else this.reportValidity()"></label>'+((window.scheduleData||{})[x.id]?.mode==='cooked'?'<label>Порций за один цикл мультиварки<input type=number min=0.1 max=1000 step=any placeholder="Пока как в исходном рецепте" value="'+(s.cyclePortions?.[x.id]||'')+'" data-id="'+x.id+'" onchange="if(this.checkValidity()){s.cyclePortions=s.cyclePortions||{};s.cyclePortions[this.dataset.id]=+this.value;save();go(5)}else this.reportValidity()"></label><label>Объём одной порции в чаше, л<input type=number min=0.01 max=50 step=0.01 value="'+(s.portionLitres?.[x.id]||'')+'" data-id="'+x.id+'" onchange="if(this.checkValidity()){s.portionLitres=s.portionLitres||{};s.portionLitres[this.dataset.id]=+this.value;save();go(5)}else this.reportValidity()"></label>':'')+'</article>').join(''));
  if(!plan.info.length)return;
  const capacity={cook:1,multi:(p.f8||'').includes('Мультиварка')?1:0};
  const result=planCooking(plan.tasks,capacity),limit=Number(p.f2)||240;
